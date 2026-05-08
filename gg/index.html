@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>賽博射擊 - 數學與技能選擇版</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0a0a0c;
+            color: #fff;
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 50px rgba(0, 150, 255, 0.2);
+            border: 2px solid #333;
+            border-radius: 8px;
+        }
+
+        canvas {
+            display: block;
+            background: radial-gradient(circle, #1a1a2e 0%, #0a0a0c 100%);
+            cursor: crosshair;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 20px;
+            pointer-events: none;
+            display: flex;
+            justify-content: space-between;
+            box-sizing: border-box;
+        }
+
+        .stat-box {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 15px;
+            border-radius: 5px;
+            border-left: 4px solid #00d2ff;
+        }
+
+        #xp-bar-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 6px;
+            background: #222;
+        }
+        #xp-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: #00ff88;
+            transition: width 0.3s;
+            box-shadow: 0 0 10px #00ff88;
+        }
+
+        /* 數學挑戰 UI */
+        #math-overlay {
+            position: absolute;
+            top: 15%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 20px 40px;
+            border-radius: 15px;
+            border: 2px solid #00ff88;
+            text-align: center;
+            display: none;
+            z-index: 30;
+            pointer-events: none;
+        }
+
+        #math-question {
+            font-size: 36px;
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+
+        /* 技能選擇選單 */
+        #skill-menu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 40;
+        }
+
+        .skill-cards {
+            display: flex;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .skill-card {
+            background: #1a1a2e;
+            border: 2px solid #00d2ff;
+            padding: 20px;
+            width: 160px;
+            text-align: center;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            pointer-events: auto;
+        }
+
+        .skill-card:hover {
+            transform: translateY(-10px);
+            background: #2a2a4e;
+            border-color: #00ff88;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+        }
+
+        .skill-card h3 { margin: 10px 0; color: #00ff88; font-size: 18px; }
+        .skill-card p { font-size: 13px; color: #ccc; margin: 0; line-height: 1.4; }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            z-index: 10;
+        }
+
+        button {
+            background: #00d2ff;
+            border: none;
+            padding: 12px 30px;
+            color: #000;
+            font-weight: bold;
+            font-size: 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.1s;
+        }
+
+        button:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="xp-bar-container"><div id="xp-bar-fill"></div></div>
+        
+        <div class="ui-layer">
+            <div class="stat-box">
+                <div>分數: <span id="score">0</span></div>
+                <div>生命: <span id="lives">3</span></div>
+                <div>等級: <span id="level">1</span></div>
+            </div>
+            <div class="stat-box" style="border-color: #ff3e3e;">
+                <div id="wave-text">第 1 波</div>
+            </div>
+        </div>
+
+        <!-- 數學挑戰顯示區 -->
+        <div id="math-overlay">
+            <div id="math-question">? + ? = ?</div>
+            <div style="color: #00ff88; font-size: 14px;">射擊正確答案來升級！</div>
+        </div>
+
+        <!-- 技能選擇選單 -->
+        <div id="skill-menu">
+            <h1 style="color: #00ff88; margin-bottom: 10px;">答對了！</h1>
+            <p>請選擇一項戰機強化：</p>
+            <div class="skill-cards" id="skill-options">
+                <!-- JS 動態生成 -->
+            </div>
+        </div>
+
+        <div id="overlay">
+            <h1 id="title">賽博射擊：數學挑戰</h1>
+            <p id="description">擊敗敵機累積經驗值。<br>升級時射擊正確答案，即可自選強化技能！</p>
+            <button id="start-btn">開始挑戰</button>
+        </div>
+        
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const livesEl = document.getElementById('lives');
+        const waveEl = document.getElementById('wave-text');
+        const levelEl = document.getElementById('level');
+        const xpFillEl = document.getElementById('xp-bar-fill');
+        const overlay = document.getElementById('overlay');
+        const mathOverlay = document.getElementById('math-overlay');
+        const mathQuestionEl = document.getElementById('math-question');
+        const skillMenu = document.getElementById('skill-menu');
+        const skillOptionsEl = document.getElementById('skill-options');
+        const startBtn = document.getElementById('start-btn');
+
+        canvas.width = 800;
+        canvas.height = 600;
+
+        let gameActive = false;
+        let isPaused = false;
+        let isMathChallenge = false;
+        let score = 0;
+        let lives = 3;
+        let wave = 1;
+        let level = 1;
+        let xp = 0;
+        let nextLevelXp = 400;
+        let enemies = [];
+        let bullets = [];
+        let particles = [];
+        let answerBubbles = [];
+        let mouse = { x: canvas.width / 2, y: canvas.height / 2, down: false };
+
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height - 50,
+            radius: 15,
+            color: '#00d2ff',
+            lastShot: 0,
+            baseCooldown: 220,
+            bulletSize: 3,
+            moveSpeed: 0.15
+        };
+
+        const SKILLS = [
+            { id: 'hp', title: '緊急維修', desc: '修復受損部位，生命值 +1', effect: () => { lives++; } },
+            { id: 'fireRate', title: '快速填裝', desc: '射擊間隔永久縮短 15%', effect: () => { player.baseCooldown *= 0.85; } },
+            { id: 'bulletSize', title: '重型火炮', desc: '子彈威力與體積大幅提升', effect: () => { player.bulletSize += 2; } },
+            { id: 'speed', title: '噴射升級', desc: '戰機跟隨鼠標速度提升', effect: () => { player.moveSpeed += 0.05; } }
+        ];
+
+        window.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+        });
+        window.addEventListener('mousedown', () => { mouse.down = true; });
+        window.addEventListener('mouseup', () => { mouse.down = false; });
+        startBtn.addEventListener('click', startGame);
+
+        function startGame() {
+            gameActive = true;
+            isPaused = false;
+            isMathChallenge = false;
+            score = 0;
+            lives = 3;
+            wave = 1;
+            level = 1;
+            xp = 0;
+            enemies = [];
+            bullets = [];
+            answerBubbles = [];
+            particles = [];
+            player.baseCooldown = 220;
+            player.bulletSize = 3;
+            player.moveSpeed = 0.15;
+            updateUI();
+            overlay.style.display = 'none';
+            mathOverlay.style.display = 'none';
+            skillMenu.style.display = 'none';
+            spawnWave();
+            animate();
+        }
+
+        function updateUI() {
+            scoreEl.innerText = score;
+            livesEl.innerText = lives;
+            levelEl.innerText = level;
+            waveEl.innerText = `第 ${wave} 波`;
+            xpFillEl.style.width = `${(xp / nextLevelXp) * 100}%`;
+        }
+
+        function spawnWave() {
+            if (isMathChallenge || isPaused) return;
+            const count = 4 + (wave * 2);
+            for (let i = 0; i < count; i++) {
+                enemies.push({
+                    x: Math.random() * (canvas.width - 60) + 30,
+                    y: -Math.random() * 400,
+                    radius: 15 + Math.random() * 10,
+                    speed: 1.2 + (wave * 0.15),
+                    hp: 1 + Math.floor(wave / 4),
+                    color: `hsl(${190 + Math.random() * 60}, 80%, 50%)`
+                });
+            }
+        }
+
+        function triggerMathChallenge() {
+            isMathChallenge = true;
+            mathOverlay.style.display = 'block';
+            enemies = []; // 清理場上敵人以便答題
+            
+            const ops = ['+', '-', '*', '/'];
+            const op = ops[Math.floor(Math.random() * (wave > 2 ? 4 : 2))];
+            let a, b, ans;
+
+            if (op === '+') {
+                a = Math.floor(Math.random() * 20) + 5;
+                b = Math.floor(Math.random() * 20) + 5;
+                ans = a + b;
+            } else if (op === '-') {
+                a = Math.floor(Math.random() * 30) + 10;
+                b = Math.floor(Math.random() * a);
+                ans = a - b;
+            } else if (op === '*') {
+                a = Math.floor(Math.random() * 8) + 2;
+                b = Math.floor(Math.random() * 9) + 2;
+                ans = a * b;
+            } else {
+                b = Math.floor(Math.random() * 7) + 2;
+                ans = Math.floor(Math.random() * 9) + 1;
+                a = b * ans;
+            }
+
+            mathQuestionEl.innerText = `${a} ${op === '*' ? '×' : op === '/' ? '÷' : op} ${b} = ?`;
+
+            const options = [ans, ans + 2 + Math.floor(Math.random()*5), ans - 1 - Math.floor(Math.random()*5)];
+            const shuffled = options.sort(() => 0.5 - Math.random());
+
+            answerBubbles = shuffled.map((val, i) => ({
+                x: (canvas.width / 4) * (i + 1),
+                y: -60,
+                radius: 45,
+                value: val,
+                isCorrect: val === ans,
+                color: `hsl(${200 + (i * 40)}, 70%, 60%)`,
+                targetY: 200 + Math.random() * 100
+            }));
+        }
+
+        function showSkillMenu() {
+            isPaused = true;
+            isMathChallenge = false;
+            mathOverlay.style.display = 'none';
+            skillMenu.style.display = 'flex';
+            
+            const shuffled = [...SKILLS].sort(() => 0.5 - Math.random());
+            const selected = shuffled.slice(0, 3);
+            
+            skillOptionsEl.innerHTML = '';
+            selected.forEach(skill => {
+                const card = document.createElement('div');
+                card.className = 'skill-card';
+                card.innerHTML = `<h3>${skill.title}</h3><p>${skill.desc}</p>`;
+                card.onclick = () => {
+                    skill.effect();
+                    level++;
+                    xp = 0;
+                    score += 500;
+                    isPaused = false;
+                    skillMenu.style.display = 'none';
+                    updateUI();
+                    spawnWave();
+                };
+                skillOptionsEl.appendChild(card);
+            });
+        }
+
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 12; i++) {
+                particles.push({
+                    x, y, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8,
+                    radius: Math.random() * 4, life: 1.0, color
+                });
+            }
+        }
+
+        function update() {
+            if (!gameActive || isPaused) return;
+
+            // 射擊邏輯
+            const now = Date.now();
+            if (mouse.down && now - player.lastShot > player.baseCooldown) {
+                bullets.push({ x: player.x, y: player.y - 15, vy: -9, radius: player.bulletSize });
+                player.lastShot = now;
+            }
+
+            // 移動玩家
+            player.x += (mouse.x - player.x) * player.moveSpeed;
+            player.y += (mouse.y - player.y) * player.moveSpeed;
+
+            // 子彈移動與邊界處理
+            bullets.forEach((b, i) => {
+                b.y += b.vy;
+                if (b.y < -30) bullets.splice(i, 1);
+            });
+
+            if (isMathChallenge) {
+                answerBubbles.forEach((bubble) => {
+                    if (bubble.y < bubble.targetY) bubble.y += 1.5;
+                    
+                    bullets.forEach((b, bi) => {
+                        if (Math.hypot(bubble.x - b.x, bubble.y - b.y) < bubble.radius + b.radius) {
+                            bullets.splice(bi, 1);
+                            if (bubble.isCorrect) {
+                                createExplosion(bubble.x, bubble.y, '#00ff88');
+                                answerBubbles = [];
+                                showSkillMenu();
+                            } else {
+                                bubble.y -= 30; // 答錯氣泡會彈開
+                                score = Math.max(0, score - 30);
+                                updateUI();
+                            }
+                        }
+                    });
+                });
+            } else {
+                enemies.forEach((en, i) => {
+                    en.y += en.speed;
+                    bullets.forEach((b, bi) => {
+                        if (Math.hypot(en.x - b.x, en.y - b.y) < en.radius + b.radius) {
+                            en.hp--;
+                            bullets.splice(bi, 1);
+                            if (en.hp <= 0) {
+                                createExplosion(en.x, en.y, en.color);
+                                enemies.splice(i, 1);
+                                score += 100;
+                                xp += 100;
+                                if (xp >= nextLevelXp) triggerMathChallenge();
+                                updateUI();
+                            }
+                        }
+                    });
+
+                    if (Math.hypot(en.x - player.x, en.y - player.y) < en.radius + player.radius) {
+                        enemies.splice(i, 1);
+                        lives--;
+                        updateUI();
+                        if (lives <= 0) gameOver();
+                    }
+                    if (en.y > canvas.height + 30) enemies.splice(i, 1);
+                });
+
+                if (enemies.length === 0) {
+                    wave++;
+                    spawnWave();
+                    updateUI();
+                }
+            }
+
+            particles.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy; p.life -= 0.025;
+                if (p.life <= 0) particles.splice(i, 1);
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 粒子效果
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1.0;
+
+            // 子彈
+            bullets.forEach(b => {
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = '#00d2ff';
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+
+            // 敵機
+            enemies.forEach(en => {
+                ctx.beginPath();
+                ctx.moveTo(en.x, en.y + en.radius);
+                ctx.lineTo(en.x - en.radius, en.y - en.radius);
+                ctx.lineTo(en.x + en.radius, en.y - en.radius);
+                ctx.closePath();
+                ctx.fillStyle = en.color;
+                ctx.fill();
+            });
+
+            // 數學氣泡
+            answerBubbles.forEach(bubble => {
+                ctx.beginPath();
+                ctx.arc(bubble.x, bubble.y, bubble.radius, 0, Math.PI * 2);
+                ctx.fillStyle = bubble.color;
+                ctx.globalAlpha = 0.7;
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 22px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(bubble.value, bubble.x, bubble.y + 8);
+            });
+
+            // 玩家戰機
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y - 20);
+            ctx.lineTo(player.x - 20, player.y + 15);
+            ctx.lineTo(player.x + 20, player.y + 15);
+            ctx.closePath();
+            ctx.fillStyle = player.color;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = player.color;
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        function gameOver() {
+            gameActive = false;
+            overlay.style.display = 'flex';
+            document.getElementById('title').innerText = '任務結束';
+            document.getElementById('description').innerHTML = `你的得分是: ${score}<br>數學能力果然是最好的武器！`;
+            startBtn.innerText = '再次出擊';
+        }
+
+        function animate() {
+            if (!gameActive) return;
+            update();
+            draw();
+            requestAnimationFrame(animate);
+        }
+    </script>
+</body>
+</html>
